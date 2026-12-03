@@ -1,11 +1,12 @@
+
 import { useState } from "react";
 
 import {
     Box,
     Paper,
+    Typography,
     TextField,
     Button,
-    Typography,
     Alert
 } from "@mui/material";
 
@@ -19,15 +20,14 @@ export default function Login() {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
-
     const [loading, setLoading] = useState(false);
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (event) => {
 
-        e.preventDefault();
+        event.preventDefault();
 
-        setLoading(true);
         setError("");
+        setLoading(true);
 
         try {
 
@@ -37,14 +37,15 @@ export default function Login() {
 
             setUser(user);
 
-        } catch {
+        } catch (error) {
 
-            setError("Invalid username or password.");
+            setError(
+                error.response?.data?.detail ||
+                "Login failed. Check your credentials and backend."
+            );
 
         } finally {
-
             setLoading(false);
-
         }
     };
 
@@ -54,15 +55,22 @@ export default function Login() {
             sx={{
                 minHeight: "100vh",
                 display: "flex",
-                alignItems: "center",
                 justifyContent: "center",
-                bgcolor: "#f5f6fa",
+                alignItems: "center",
+                bgcolor: "#f4f6fa"
             }}
         >
 
-            <Paper sx={{ p: 4, width: 380 }}>
+            <Paper
+                elevation={3}
+                sx={{
+                    width: 380,
+                    p: 4,
+                    borderRadius: 3
+                }}
+            >
 
-                <Typography variant="h5" mb={1}>
+                <Typography variant="h4" fontWeight="bold" mb={1}>
                     UrbanVault
                 </Typography>
 
@@ -92,19 +100,19 @@ export default function Login() {
                     />
 
                     {error && (
-                        <Alert severity="error">
+                        <Alert severity="error" sx={{ mt: 2 }}>
                             {error}
                         </Alert>
                     )}
 
                     <Button
-                        type="submit"
                         fullWidth
+                        type="submit"
                         variant="contained"
                         disabled={loading}
-                        sx={{ mt: 3 }}
+                        sx={{ mt: 3, py: 1.3 }}
                     >
-                        {loading ? "Logging in..." : "Login"}
+                        {loading ? "Please wait..." : "Login"}
                     </Button>
 
                 </form>

@@ -1,3 +1,4 @@
+
 import {
     createContext,
     useContext,
@@ -7,7 +8,7 @@ import {
 
 import api from "../services/api";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
 
@@ -26,14 +27,12 @@ export function AuthProvider({ children }) {
             }
 
             try {
-
                 const response = await api.get("accounts/me/");
                 setUser(response.data);
-
-            } catch {
+            } catch (error) {
                 localStorage.removeItem("access_token");
                 localStorage.removeItem("refresh_token");
-
+                setUser(null);
             } finally {
                 setLoading(false);
             }
@@ -44,9 +43,7 @@ export function AuthProvider({ children }) {
     }, []);
 
     return (
-        <AuthContext.Provider
-            value={{ user, setUser, loading }}
-        >
+        <AuthContext.Provider value={{ user, setUser, loading }}>
             {children}
         </AuthContext.Provider>
     );
