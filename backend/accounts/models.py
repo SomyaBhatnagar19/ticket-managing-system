@@ -89,5 +89,17 @@ class User(AbstractUser):
         related_name="facility_managers"
     )
 
+    accessible_clients = models.ManyToManyField(
+    Client,
+    blank=True,
+    related_name="internal_users"
+    )
+
     def __str__(self):
         return f"{self.username} ({self.role})"
+
+class IssueType(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+
+    def __str__(self):
+        return self.name
