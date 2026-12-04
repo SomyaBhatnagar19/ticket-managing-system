@@ -1,6 +1,4 @@
 from django.shortcuts import render
-
-# Create your views here.
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -13,13 +11,15 @@ from .serializers import (
     PropertySerializer,
     FloorSerializer,
 )
-
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.generics import ListAPIView
 from .models import (
     Client,
     Department,
     Property,
     Floor,
     IssueType,
+    User,
 )
 
 
@@ -107,18 +107,28 @@ class FloorListView(APIView):
 
         return Response(serializer.data)
 
-class IssueTypeListView(APIView):
-
+class IssueTypeListView(ListAPIView):
     permission_classes = [IsAuthenticated]
+    serializer_class = IssueTypeSerializer
 
-    def get(self, request):
-        issues = IssueType.objects.select_related(
-            "department"
-        ).all()
+    def get_queryset(self):
+        return IssueType.objects.select_related("department").all()
 
-        serializer = IssueTypeSerializer(
-            issues,
-            many=True
-        )
 
-        return Response(serializer.data)
+class WorkerListView(ListAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = UserSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+
+        if user.role != User.Role.DEPARTMENT_POC:
+            raise PermissionDenied(
+                "Only Department POCs can view workers."
+            )
+
+        return User.objects.filter(
+            role=User.Role.WORKER,
+            is_active=True
+        ).order_by("username")
+

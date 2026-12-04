@@ -16,3 +16,8 @@ api.interceptors.request.use((config) => {
 });
 
 export default api;
+
+export const getDepartmentUsers = async () => {
+    const response = await api.get("accounts/workers/");
+    return response.data;
+};

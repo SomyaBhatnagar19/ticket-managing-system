@@ -1,20 +1,15 @@
 
 from django.db import transaction
-from django.db.models import Q
 
 from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.exceptions import (
-    PermissionDenied,
-    ValidationError,
-    NotFound,
-)
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from django_filters.rest_framework import DjangoFilterBackend
 
-from accounts.models import User, Department
+from accounts.models import User, Department, IssueType
 from .models import Ticket, TicketActivity
 from .serializers import TicketSerializer
 from .permissions import can_view_ticket
@@ -31,16 +26,14 @@ class TicketViewSet(viewsets.ModelViewSet):
         filters.OrderingFilter,
     ]
 
-    filterset_fields = [
-        "client",
-        "department",
-        "status",
-    ]
-
+    filterset_fields = ["client", "department", "status"]
     search_fields = ["description", "issues__name"]
-
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
+
+    # --------------------------------------------------
+    # TICKET VISIBILITY
+    # --------------------------------------------------
 
     def get_queryset(self):
 
@@ -58,29 +51,19 @@ class TicketViewSet(viewsets.ModelViewSet):
             "activities",
         ).distinct()
 
-        if user.role == User.Role.CLIENT:
-            queryset = queryset.filter(client=user.client)
-
-        elif user.role == User.Role.FACILITY_MANAGER:
-            queryset = queryset.filter(
-                property__in=user.managed_properties.all()
-            )
-
-        elif user.role == User.Role.DEPARTMENT_POC:
-            queryset = queryset.filter(
-                Q(department=user.department) |
-                Q(created_by=user)
-            )
+        if user.role in [
+            User.Role.CLIENT,
+            User.Role.FACILITY_MANAGER,
+            User.Role.DEPARTMENT_POC,
+        ]:
+            pass
 
         elif user.role == User.Role.WORKER:
-            queryset = queryset.filter(
-                assigned_worker=user
-            )
+            queryset = queryset.filter(assigned_worker=user)
 
         else:
             return queryset.none()
 
-        # Open / Closed tabs
         tab = self.request.query_params.get("tab")
 
         if tab == "open":
@@ -93,7 +76,6 @@ class TicketViewSet(viewsets.ModelViewSet):
                 status=Ticket.Status.CLOSED
             )
 
-        # Concerned Facility Manager filter
         manager_id = self.request.query_params.get(
             "facility_manager"
         )
@@ -116,29 +98,60 @@ class TicketViewSet(viewsets.ModelViewSet):
 
         return ticket
 
+    # --------------------------------------------------
+    # ROUTING HELPERS
+    # --------------------------------------------------
+
+    def _has_mapped_facility_manager(self, property_obj):
+
+        if property_obj.facility_managers.filter(
+            role=User.Role.FACILITY_MANAGER
+        ).exists():
+            return True
+
+        return User.objects.filter(
+            role=User.Role.FACILITY_MANAGER,
+            managed_properties=property_obj,
+        ).exists()
+
+    def _has_mapped_department_poc(self, department_id):
+
+        if not department_id:
+            return False
+
+        return User.objects.filter(
+            role=User.Role.DEPARTMENT_POC,
+            department_id=department_id,
+        ).exists()
+
+    # --------------------------------------------------
+    # CREATE TICKET
+    # --------------------------------------------------
+
     def perform_create(self, serializer):
 
         user = self.request.user
 
         if user.role not in [
             User.Role.CLIENT,
-            User.Role.FACILITY_MANAGER,
             User.Role.DEPARTMENT_POC,
         ]:
             raise PermissionDenied(
-                "You cannot create tickets."
+                "You are not authorized to create tickets."
             )
 
         client = serializer.validated_data["client"]
         property_obj = serializer.validated_data["property"]
 
         if user.role == User.Role.CLIENT:
+
             if user.client_id != client.id:
                 raise PermissionDenied(
                     "You can only create tickets for your client."
                 )
 
         else:
+
             if not user.accessible_clients.filter(
                 id=client.id
             ).exists():
@@ -151,23 +164,15 @@ class TicketViewSet(viewsets.ModelViewSet):
                 "Property does not belong to this client."
             )
 
-        if user.role == User.Role.FACILITY_MANAGER:
-            if not user.managed_properties.filter(
-                id=property_obj.id
-            ).exists():
-                raise PermissionDenied(
-                    "You do not manage this property."
-                )
-
         issues = serializer.validated_data["issues"]
 
         department_ids = {
             issue.department_id for issue in issues
         }
 
-        if len(department_ids) != 1:
+        if len(department_ids) != 1 or None in department_ids:
             raise ValidationError(
-                "Select issues from one department."
+                "Select issues belonging to one valid department."
             )
 
         department_id = department_ids.pop()
@@ -189,16 +194,44 @@ class TicketViewSet(viewsets.ModelViewSet):
                 description=f"{user.username} created the ticket."
             )
 
-            # Record the system assignment to the responsible manager.
+            has_fm = self._has_mapped_facility_manager(
+                property_obj
+            )
+            has_poc = self._has_mapped_department_poc(
+                department_id
+            )
+
+            if has_fm and has_poc:
+                routing_desc = (
+                    "Ticket routed to the mapped Facility Manager "
+                    "for this property and Department POC for this department."
+                )
+            elif has_fm:
+                routing_desc = (
+                    "Ticket routed to the mapped Facility Manager "
+                    "for this property. No Department POC is currently mapped."
+                )
+            elif has_poc:
+                routing_desc = (
+                    "Ticket routed to the mapped Department POC "
+                    "for this department. No Facility Manager is currently mapped."
+                )
+            else:
+                routing_desc = (
+                    "Ticket created; no Facility Manager or Department POC "
+                    "is currently mapped for routing."
+                )
+
             TicketActivity.objects.create(
                 ticket=ticket,
                 performed_by=user,
-                activity_type="ASSIGNED",
-                description=(
-                    "System routed the ticket to the concerned "
-                    "Facility Manager and Department POC."
-                )
+                activity_type="ROUTED",
+                description=routing_desc
             )
+
+    # --------------------------------------------------
+    # ASSIGN WORKER - POC ONLY
+    # --------------------------------------------------
 
     @action(detail=True, methods=["post"])
     def assign_worker(self, request, pk=None):
@@ -209,11 +242,6 @@ class TicketViewSet(viewsets.ModelViewSet):
         if user.role != User.Role.DEPARTMENT_POC:
             raise PermissionDenied(
                 "Only Department POCs can assign workers."
-            )
-
-        if user.department_id != ticket.department_id:
-            raise PermissionDenied(
-                "You do not manage this department."
             )
 
         if ticket.status != Ticket.Status.PENDING_ASSIGNMENT:
@@ -227,11 +255,11 @@ class TicketViewSet(viewsets.ModelViewSet):
             worker = User.objects.get(
                 id=worker_id,
                 role=User.Role.WORKER,
-                department=ticket.department,
+                is_active=True
             )
-        except User.DoesNotExist:
+        except (User.DoesNotExist, ValueError, TypeError):
             raise ValidationError(
-                "Invalid worker for this department."
+                "Invalid or inactive worker."
             )
 
         with transaction.atomic():
@@ -247,9 +275,19 @@ class TicketViewSet(viewsets.ModelViewSet):
                 description=f"Assigned to {worker.username}."
             )
 
+        ticket.refresh_from_db()
+
         return Response({
-            "message": "Worker assigned successfully."
+            "message": "Worker assigned successfully.",
+            "ticket": TicketSerializer(
+                ticket,
+                context=self.get_serializer_context()
+            ).data
         })
+
+    # --------------------------------------------------
+    # CHANGE DEPARTMENT - POC ONLY
+    # --------------------------------------------------
 
     @action(detail=True, methods=["post"])
     def change_department(self, request, pk=None):
@@ -260,11 +298,6 @@ class TicketViewSet(viewsets.ModelViewSet):
         if user.role != User.Role.DEPARTMENT_POC:
             raise PermissionDenied(
                 "Only Department POCs can change departments."
-            )
-
-        if user.department_id != ticket.department_id:
-            raise PermissionDenied(
-                "You cannot forward this ticket."
             )
 
         if ticket.status != Ticket.Status.PENDING_ASSIGNMENT:
@@ -282,7 +315,7 @@ class TicketViewSet(viewsets.ModelViewSet):
 
         try:
             department = Department.objects.get(id=department_id)
-        except Department.DoesNotExist:
+        except (Department.DoesNotExist, ValueError, TypeError):
             raise ValidationError(
                 "Department does not exist."
             )
@@ -315,6 +348,10 @@ class TicketViewSet(viewsets.ModelViewSet):
             "message": "Ticket forwarded successfully."
         })
 
+    # --------------------------------------------------
+    # WORKER ASSESSMENT - ASSIGNED TICKETS ONLY
+    # --------------------------------------------------
+
     @action(detail=True, methods=["post"])
     def assessment(self, request, pk=None):
 
@@ -344,9 +381,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         ]
 
         if assessment not in valid:
-            raise ValidationError(
-                "Invalid assessment."
-            )
+            raise ValidationError("Invalid assessment.")
 
         with transaction.atomic():
 
@@ -371,18 +406,24 @@ class TicketViewSet(viewsets.ModelViewSet):
             "status": ticket.status,
         })
 
+    # --------------------------------------------------
+    # CLIENT MARK RESOLVED
+    # --------------------------------------------------
+
     @action(detail=True, methods=["post"])
     def resolve(self, request, pk=None):
 
         ticket = self.get_object()
         user = request.user
 
-        if user.role not in [
-            User.Role.CLIENT,
-            User.Role.FACILITY_MANAGER,
-        ]:
+        if user.role != User.Role.CLIENT:
             raise PermissionDenied(
-                "You cannot resolve this ticket."
+                "Only the Client can mark this ticket as resolved."
+            )
+
+        if ticket.client_id != user.client_id:
+            raise PermissionDenied(
+                "This ticket does not belong to your client."
             )
 
         if ticket.status == Ticket.Status.CLOSED:
@@ -406,6 +447,10 @@ class TicketViewSet(viewsets.ModelViewSet):
             "message": "Ticket resolved."
         })
 
+    # --------------------------------------------------
+    # COMMENTS
+    # --------------------------------------------------
+
     @action(detail=True, methods=["post"])
     def comments(self, request, pk=None):
 
@@ -417,17 +462,23 @@ class TicketViewSet(viewsets.ModelViewSet):
                 "Comment cannot be empty."
             )
 
-        TicketActivity.objects.create(
-            ticket=ticket,
-            performed_by=request.user,
-            activity_type="COMMENT",
-            description=comment
-        )
+        with transaction.atomic():
+
+            TicketActivity.objects.create(
+                ticket=ticket,
+                performed_by=request.user,
+                activity_type="COMMENT",
+                description=comment
+            )
 
         return Response(
             {"message": "Comment added."},
             status=status.HTTP_201_CREATED
         )
+
+    # --------------------------------------------------
+    # QUICK ISSUES
+    # --------------------------------------------------
 
     @action(detail=False, methods=["get"])
     def quick_issues(self, request):
@@ -443,6 +494,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         user = request.user
 
         if user.role == User.Role.CLIENT:
+
             if str(user.client_id) != str(client_id):
                 raise PermissionDenied()
 
@@ -456,14 +508,11 @@ class TicketViewSet(viewsets.ModelViewSet):
         ).prefetch_related("issues")
 
         issue_ids = tickets.values_list(
-            "issues__id", flat=True
+            "issues__id",
+            flat=True
         ).distinct()
 
-        from accounts.models import IssueType
-
-        issues = IssueType.objects.filter(
-            id__in=issue_ids
-        )
+        issues = IssueType.objects.filter(id__in=issue_ids)
 
         return Response([
             {"id": issue.id, "name": issue.name}

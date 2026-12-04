@@ -45,8 +45,8 @@ class FloorSerializer(serializers.ModelSerializer):
         model = Floor
         fields = "__all__"
 
-class IssueTypeSerializer(serializers.ModelSerializer):
 
+class IssueTypeSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(
         source="department.name",
         read_only=True

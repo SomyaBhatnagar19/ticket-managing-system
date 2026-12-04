@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 
 import {
@@ -7,8 +6,10 @@ import {
     Typography,
     TextField,
     Button,
-    Alert
+    Alert,
+    CircularProgress
 } from "@mui/material";
+import ConfirmationNumberRoundedIcon from "@mui/icons-material/ConfirmationNumberRounded";
 
 import { login, getCurrentUser } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
@@ -49,6 +50,20 @@ export default function Login() {
         }
     };
 
+    const inputSx = {
+        "& .MuiOutlinedInput-root": {
+            backgroundColor: "#f8fafc",
+            borderRadius: 2,
+            "& fieldset": { borderColor: "#cbd5e1" },
+            "&:hover fieldset": { borderColor: "#94a3b8" },
+            "&.Mui-focused fieldset": { borderColor: "#4f46e5" }
+        },
+        "& .MuiInputLabel-root": {
+            color: "#64748b",
+            "&.Mui-focused": { color: "#4f46e5" }
+        }
+    };
+
     return (
 
         <Box
@@ -57,50 +72,93 @@ export default function Login() {
                 display: "flex",
                 justifyContent: "center",
                 alignItems: "center",
-                bgcolor: "#f4f6fa"
+                backgroundColor: "#f4f6f9",
+                px: 2,
+                py: 4
             }}
         >
 
             <Paper
-                elevation={3}
+                elevation={0}
                 sx={{
-                    width: 380,
-                    p: 4,
-                    borderRadius: 3
+                    width: "100%",
+                    maxWidth: 400,
+                    p: { xs: 3, sm: 4 },
+                    borderRadius: 3,
+                    backgroundColor: "#ffffff",
+                    border: "1px solid #e2e8f0",
+                    boxShadow: "0 4px 16px rgba(15, 23, 42, 0.05)"
                 }}
             >
 
-                <Typography variant="h4" fontWeight="bold" mb={1}>
-                    UrbanVault
-                </Typography>
+                <Box display="flex" alignItems="center" gap={1.25} mb={1.5}>
+                    <Box
+                        sx={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 2,
+                            backgroundColor: "#eef2ff",
+                            color: "#4f46e5",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center"
+                        }}
+                    >
+                        <ConfirmationNumberRoundedIcon fontSize="small" />
+                    </Box>
 
-                <Typography color="text.secondary" mb={3}>
-                    Ticket Management System
+                    <Typography
+                        variant="h5"
+                        component="h1"
+                        sx={{
+                            fontWeight: 700,
+                            letterSpacing: "-0.02em",
+                            color: "#0f172a"
+                        }}
+                    >
+                        UrbanVault
+                    </Typography>
+                </Box>
+
+                <Typography
+                    variant="body2"
+                    sx={{ color: "#64748b", mb: 3 }}
+                >
+                    Sign in to access the Ticket Management System
                 </Typography>
 
                 <form onSubmit={handleSubmit}>
 
                     <TextField
                         fullWidth
+                        size="small"
                         label="Username"
                         margin="normal"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         required
+                        autoComplete="username"
+                        sx={{ ...inputSx, mt: 0, mb: 2 }}
                     />
 
                     <TextField
                         fullWidth
+                        size="small"
                         label="Password"
                         type="password"
                         margin="normal"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
+                        autoComplete="current-password"
+                        sx={{ ...inputSx, mt: 0, mb: 0.5 }}
                     />
 
                     {error && (
-                        <Alert severity="error" sx={{ mt: 2 }}>
+                        <Alert
+                            severity="error"
+                            sx={{ mt: 2, borderRadius: 2, fontSize: "0.85rem" }}
+                        >
                             {error}
                         </Alert>
                     )}
@@ -110,9 +168,28 @@ export default function Login() {
                         type="submit"
                         variant="contained"
                         disabled={loading}
-                        sx={{ mt: 3, py: 1.3 }}
+                        sx={{
+                            mt: 2.5,
+                            py: 1.2,
+                            textTransform: "none",
+                            fontWeight: 600,
+                            fontSize: "0.95rem",
+                            borderRadius: 2,
+                            backgroundColor: "#4f46e5",
+                            boxShadow: "0 1px 2px rgba(79, 70, 229, 0.25)",
+                            "&:hover": {
+                                backgroundColor: "#4338ca"
+                            }
+                        }}
                     >
-                        {loading ? "Please wait..." : "Login"}
+                        {loading ? (
+                            <Box display="flex" alignItems="center" gap={1}>
+                                <CircularProgress size={18} sx={{ color: "#ffffff" }} />
+                                <span>Signing in...</span>
+                            </Box>
+                        ) : (
+                            "Login"
+                        )}
                     </Button>
 
                 </form>
