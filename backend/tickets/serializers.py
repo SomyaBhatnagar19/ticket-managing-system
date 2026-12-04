@@ -1,8 +1,6 @@
-
 from rest_framework import serializers
 
 from .models import Ticket, TicketActivity
-from accounts.models import Floor
 from accounts.models import Floor, IssueType
 
 class TicketActivitySerializer(serializers.ModelSerializer):
@@ -68,7 +66,9 @@ class TicketSerializer(serializers.ModelSerializer):
         ]
 
         read_only_fields = [
+            "id",
             "ticket_number",
+            "department",
             "created_by",
             "assigned_worker",
             "status",
@@ -98,9 +98,9 @@ class TicketSerializer(serializers.ModelSerializer):
 
         departments = {issue.department_id for issue in issues}
 
-        if len(departments) != 1:
+        if len(departments) != 1 or None in departments:
             raise serializers.ValidationError(
-                "All selected issues must belong to the same department."
+                "Select issues belonging to one valid department."
             )
 
         return attrs

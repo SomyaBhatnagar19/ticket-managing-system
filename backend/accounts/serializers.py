@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, Client, Department, Property, Floor
+from .models import IssueType, User, Client, Department, Property, Floor
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -44,3 +44,19 @@ class FloorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Floor
         fields = "__all__"
+
+class IssueTypeSerializer(serializers.ModelSerializer):
+
+    department_name = serializers.CharField(
+        source="department.name",
+        read_only=True
+    )
+
+    class Meta:
+        model = IssueType
+        fields = [
+            "id",
+            "name",
+            "department",
+            "department_name",
+        ]

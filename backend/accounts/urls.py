@@ -3,6 +3,7 @@ from .views import (
     CurrentUserView,
     ClientListView,
     DepartmentListView,
+    IssueTypeListView,
     PropertyListView,
     FloorListView,
 )
@@ -13,4 +14,5 @@ urlpatterns = [
     path("departments/", DepartmentListView.as_view(), name="department-list"),
     path("properties/", PropertyListView.as_view(), name="property-list"),
     path("floors/", FloorListView.as_view(), name="floor-list"),
+    path("issue-types/", IssueTypeListView.as_view(), name="issue-type-list"),
 ]

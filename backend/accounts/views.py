@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
 from .serializers import (
+    IssueTypeSerializer,
     UserSerializer,
     ClientSerializer,
     DepartmentSerializer,
@@ -18,6 +19,7 @@ from .models import (
     Department,
     Property,
     Floor,
+    IssueType,
 )
 
 
@@ -100,6 +102,22 @@ class FloorListView(APIView):
 
         serializer = FloorSerializer(
             floors,
+            many=True
+        )
+
+        return Response(serializer.data)
+
+class IssueTypeListView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        issues = IssueType.objects.select_related(
+            "department"
+        ).all()
+
+        serializer = IssueTypeSerializer(
+            issues,
             many=True
         )
 

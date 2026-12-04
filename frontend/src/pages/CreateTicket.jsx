@@ -58,11 +58,17 @@ export default function CreateTicket() {
 
             console.error(err);
 
-            setError(
-                JSON.stringify(
-                    err.response?.data || "Unable to create ticket."
-                )
-            );
+            const responseData = err.response?.data;
+
+                if (responseData) {
+                    setError(
+                        typeof responseData === "string"
+                            ? responseData
+                            : JSON.stringify(responseData, null, 2)
+                    );
+                } else {
+                    setError("Unable to connect to the server. Check whether Django is running.");
+                }
 
         } finally {
 

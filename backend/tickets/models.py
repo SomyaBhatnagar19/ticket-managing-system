@@ -1,21 +1,5 @@
 from django.db import models
-from accounts.models import Department
 from django.conf import settings
-
-class IssueType(models.Model):
-    name = models.CharField(max_length=150)
-
-    department = models.ForeignKey(
-        Department,
-        on_delete=models.PROTECT,
-        related_name="issues"
-    )
-
-    class Meta:
-        unique_together = ("name", "department")
-
-    def __str__(self):
-        return f"{self.name} ({self.department.name})"
 
 class Ticket(models.Model):
 
