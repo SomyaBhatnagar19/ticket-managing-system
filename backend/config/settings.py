@@ -234,3 +234,30 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Using Custom user model instead of default one
 AUTH_USER_MODEL = "accounts.User"
+
+
+# --------------------------------------------------
+# CELERY CONFIGURATION
+# --------------------------------------------------
+
+CELERY_BROKER_URL = os.getenv(
+    "CELERY_BROKER_URL",
+    "redis://redis:6379/0"
+)
+
+CELERY_RESULT_BACKEND = os.getenv(
+    "CELERY_RESULT_BACKEND",
+    "redis://redis:6379/1"
+)
+
+CELERY_ACCEPT_CONTENT = ["json"]
+
+CELERY_TASK_SERIALIZER = "json"
+
+CELERY_RESULT_SERIALIZER = "json"
+
+CELERY_TIMEZONE = TIME_ZONE
+
+CELERY_ENABLE_UTC = USE_TZ
+
+CELERY_TASK_TRACK_STARTED = True
