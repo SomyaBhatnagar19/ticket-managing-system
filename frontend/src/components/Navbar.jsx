@@ -35,7 +35,7 @@ export default function Navbar() {
                     fontWeight="bold"
                     sx={{ flexGrow: 1, color: "#183153" }}
                 >
-                    UrbanVault
+                    Ticket Management System
                 </Typography>
 
                 <Box display="flex" alignItems="center" gap={2}>
