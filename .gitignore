@@ -17,6 +17,7 @@ media/
 .env.*
 !.env.example
 backend/.env
+docker-compose.yml
 
 # React
 node_modules/
@@ -29,3 +30,5 @@ dist/
 # Operating system
 .DS_Store
 Thumbs.db
+
+
